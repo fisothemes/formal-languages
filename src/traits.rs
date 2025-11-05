@@ -286,6 +286,27 @@ mod tests {
         assert!(!csg.is_context_free());
     }
 
+    #[test]
+    fn test_is_context_free_mixed() {
+        let g = TestGrammar {
+            start: "S".into(),
+            productions: vec![
+                // CF
+                TestProduction {
+                    lhs: vec![Symbol::NonTerminal("S".into())],
+                    rhs: vec![Symbol::Terminal('a')],
+                },
+                // Not CF
+                TestProduction {
+                    lhs: vec![Symbol::Terminal('a'), Symbol::NonTerminal("S".into())],
+                    rhs: vec![Symbol::Terminal('a')],
+                },
+            ],
+        };
+        assert!(!g.is_context_free());
+    }
+
+
     #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
     enum SimpleState { Q0, Q1}
 
