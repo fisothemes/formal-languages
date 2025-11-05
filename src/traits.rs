@@ -142,6 +142,17 @@ mod tests {
         assert_ne!(t1, nt1);
     }
 
+    #[test]
+    fn test_symbol_hash_map_usage() {
+        use std::collections::HashMap;
+        let mut m = HashMap::new();
+        m.insert(Symbol::Terminal('a'), 1);
+        m.insert(Symbol::NonTerminal("S".to_string()), 2);
+
+        assert_eq!(m.get(&Symbol::Terminal('a')), Some(&1));
+        assert_eq!(m.get(&Symbol::NonTerminal("S".to_string())), Some(&2));
+    }
+
     struct BinaryAlphabet;
 
     impl Alphabet for BinaryAlphabet {
@@ -305,7 +316,6 @@ mod tests {
         };
         assert!(!g.is_context_free());
     }
-
 
     #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
     enum SimpleState { Q0, Q1}
