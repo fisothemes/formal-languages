@@ -193,6 +193,18 @@ mod tests {
     }
 
     #[test]
+    fn test_head_empty_lhs_and_terminal_head() {
+        let empty = TestProduction { lhs: vec![], rhs: vec![] };
+        assert_eq!(empty.head(), None);
+
+        let terminal_head = TestProduction {
+            lhs: vec![Symbol::Terminal('a')],
+            rhs: vec![Symbol::Terminal('a')],
+        };
+        assert_eq!(terminal_head.head(), None);
+    }
+
+    #[test]
     fn test_context_free_production() {
         // S -> aSb (context-free)
         let cf_prod = TestProduction {
