@@ -118,10 +118,204 @@ impl<A: DFA> Language for A {
             return self.is_accept_state(self.initial_state())
         };
 
-        while let Some(symbol) = input_iter.next() {
-            state = self.transition(&state, symbol)
-        }
+       for symbol in input_iter { state = self.transition(&state, symbol) }
 
         self.is_accept_state(&state)
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_symbol_equality() {
+        let t1 = Symbol::Terminal('a');
+        let t2 = Symbol::Terminal('a');
+        let t3 = Symbol::Terminal('b');
+        let nt1 = Symbol::NonTerminal("S".to_string());
+        let nt2 = Symbol::NonTerminal("S".to_string());
+
+        assert_eq!(t1, t2);
+        assert_ne!(t1, t3);
+        assert_eq!(nt1, nt2);
+        assert_ne!(t1, nt1);
+    }
+
+    struct BinaryAlphabet;
+
+    impl Alphabet for BinaryAlphabet {
+        type Symbol = char;
+
+        fn symbols(&self) -> &[Self::Symbol] {
+            &['0', '1']
+        }
+
+        fn contains(&self, symbol: &Self::Symbol) -> bool {
+            matches!(symbol, '0' | '1')
+        }
+    }
+
+    #[test]
+    fn test_alphabet() {
+        let alphabet = BinaryAlphabet;
+
+        assert!(alphabet.contains(&'0'));
+        assert!(alphabet.contains(&'1'));
+        assert!(!alphabet.contains(&'2'));
+        assert!(!alphabet.contains(&'a'));
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    struct TestProduction {
+        lhs: Vec<Symbol<String, char>>,
+        rhs: Vec<Symbol<String, char>>,
+    }
+
+    impl Production for TestProduction {
+        type NonTerminal = String;
+        type Terminal = char;
+
+        fn lhs(&self) -> &[Symbol<Self::NonTerminal, Self::Terminal>] {
+            &self.lhs
+        }
+
+        fn rhs(&self) -> &[Symbol<Self::NonTerminal, Self::Terminal>] {
+            &self.rhs
+        }
+    }
+
+    #[test]
+    fn test_context_free_production() {
+        // S -> aSb (context-free)
+        let cf_prod = TestProduction {
+            lhs: vec![Symbol::NonTerminal("S".to_string())],
+            rhs: vec![
+                Symbol::Terminal('a'),
+                Symbol::NonTerminal("S".to_string()),
+                Symbol::Terminal('b'),
+            ],
+        };
+
+        assert_eq!(cf_prod.head(), Some(&"S".to_string()));
+    }
+
+    #[test]
+    fn test_context_sensitive_production() {
+        // aS -> aSb (context-sensitive, not context-free)
+        let cs_prod = TestProduction {
+            lhs: vec![
+                Symbol::Terminal('a'),
+                Symbol::NonTerminal("S".to_string()),
+            ],
+            rhs: vec![
+                Symbol::Terminal('a'),
+                Symbol::NonTerminal("S".to_string()),
+                Symbol::Terminal('b'),
+            ],
+        };
+
+        assert_eq!(cs_prod.head(), None); // Not context-free
+    }
+
+    struct TestGrammar {
+        start: String,
+        productions: Vec<TestProduction>,
+    }
+
+    impl Grammar for TestGrammar {
+        type NonTerminal = String;
+        type Terminal = char;
+        type Production = TestProduction;
+
+        fn start_symbol(&self) -> &Self::NonTerminal {
+            &self.start
+        }
+
+        fn productions(&self) -> &[Self::Production] {
+            &self.productions
+        }
+    }
+
+    #[test]
+    fn test_is_context_free() {
+        let cfg = TestGrammar {
+            start: "S".to_string(),
+            productions: vec![
+                TestProduction {
+                    lhs: vec![Symbol::NonTerminal("S".to_string())],
+                    rhs: vec![Symbol::Terminal('a')],
+                },
+            ],
+        };
+
+        assert!(cfg.is_context_free());
+
+        let csg = TestGrammar {
+            start: "S".to_string(),
+            productions: vec![
+                TestProduction {
+                    lhs: vec![
+                        Symbol::Terminal('a'),
+                        Symbol::NonTerminal("S".to_string()),
+                    ],
+                    rhs: vec![Symbol::Terminal('a')],
+                },
+            ],
+        };
+
+        assert!(!csg.is_context_free());
+    }
+
+    #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+    enum SimpleState { Q0, Q1}
+
+    struct EndsWithB;
+
+    impl FiniteAutomaton for EndsWithB {
+        type State = SimpleState;
+        type Symbol = char;
+
+        fn is_accept_state(&self, state: &Self::State) -> bool {
+            *state == SimpleState::Q1
+        }
+    }
+
+    impl DFA for EndsWithB {
+        fn initial_state(&self) -> &Self::State { &SimpleState::Q0 }
+        fn transition(&self, state: &Self::State, symbol: &Self::Symbol) -> Self::State {
+            match (state, symbol) {
+                (SimpleState::Q0, 'b') => SimpleState::Q1,
+                (SimpleState::Q0, _) => SimpleState::Q0,
+                (SimpleState::Q1, 'b') => SimpleState::Q1,
+                (SimpleState::Q1, _) => SimpleState::Q0,
+            }
+        }
+    }
+
+    #[test]
+    fn test_dfa_accepts_strings_ending_in_b() {
+        let dfa = EndsWithB;
+
+        assert!(dfa.recognizes(&['b']));
+        assert!(dfa.recognizes(&['👍', 'b']));
+        assert!(dfa.recognizes(&['a', 'c', 'b']));
+        assert!(dfa.recognizes(&['z', 'b']));
+    }
+
+    #[test]
+    fn test_dfa_rejects_strings_not_ending_in_b() {
+        let dfa = EndsWithB;
+
+        assert!(!dfa.recognizes(&['a']));
+        assert!(!dfa.recognizes(&['🤔', 'a']));
+        assert!(!dfa.recognizes(&['a', 'b', 'c']));
+    }
+
+    #[test]
+    fn test_dfa_empty_string() {
+        let dfa = EndsWithB;
+        assert!(!dfa.recognizes(&[]));
+    }
+
 }
