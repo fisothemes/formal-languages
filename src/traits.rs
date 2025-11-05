@@ -166,6 +166,13 @@ mod tests {
         assert!(!alphabet.contains(&'a'));
     }
 
+    #[test]
+    fn test_alphabet_symbols_shape() {
+        let alphabet = BinaryAlphabet;
+        assert_eq!(alphabet.symbols(), &['0', '1']);
+    }
+
+
     #[derive(Debug, Clone, PartialEq, Eq)]
     struct TestProduction {
         lhs: Vec<Symbol<String, char>>,
